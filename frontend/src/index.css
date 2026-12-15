@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+:root {
+  --color-primary: #0F172A;
+  --color-primary-hover: #1E293B;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #F7B500;
+  --color-on-primary-container: #0F172A;
+  --color-secondary: #904D00;
+  --color-secondary-container: #FEF3C7;
+  --color-surface: #F8FAFC;
+  --color-surface-lowest: #FFFFFF;
+  --color-surface-low: #F1F5F9;
+  --color-on-surface: #0F172A;
+  --color-on-surface-variant: #475569;
+  --color-outline: #64748B;
+  --color-outline-variant: #E2E8F0;
+  --color-success: #15803D;
+  --color-success-container: #DCFCE7;
+  --color-on-success-container: #166534;
+  --color-warning: #B45309;
+  --color-warning-container: #FEF3C7;
+  --color-on-warning-container: #92400E;
+  --color-error: #B91C1C;
+  --color-error-container: #FEE2E2;
+  --color-on-error-container: #991B1B;
+}
+
+body {
+  font-family: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+}
+
+html,
+body,
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.font-headline {
+  font-family: "Plus Jakarta Sans", sans-serif;
+}
+
+.font-mono-num {
+  font-family: "Plus Jakarta Sans", "Instrument Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Consistent interactive polish for native selects and data tables */
+select {
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+select:hover:not(:disabled) {
+  border-color: #CBD5E1;
+}
+
+select:focus {
+  outline: none;
+  border-color: #0F172A;
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.1);
+}
+
+table tbody tr {
+  transition: background-color 150ms ease;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset;
+  -webkit-text-fill-color: #0F172A;
+  transition: background-color 5000s ease-in-out 0s;
+}
