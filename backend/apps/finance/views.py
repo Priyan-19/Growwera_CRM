@@ -3,6 +3,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.company.models import TaxRate
+from apps.notifications.models import NotificationTypeChoices
+from apps.notifications.services import NotificationService
 from apps.services.models import Service
 from common.permissions import HasModulePermission
 
@@ -69,6 +71,14 @@ class InvoiceIssueView(APIView):
 
     def post(self, request, pk):
         invoice = FinanceService.issue_invoice(pk, actor=request.user, request=request)
+        NotificationService.notify_roles(
+            title=f"Invoice issued: {invoice.invoice_number}",
+            message=f"Invoice {invoice.invoice_number} for {invoice.customer.name} ({invoice.total_amount} {invoice.currency}) was issued.",
+            notification_type=NotificationTypeChoices.INVOICE_ISSUED,
+            related_entity_type="Invoice",
+            related_entity_id=str(invoice.id),
+            actor=request.user,
+        )
         return Response(InvoiceSerializer(invoice).data, status=status.HTTP_200_OK)
 
 
@@ -91,6 +101,14 @@ class PaymentListCreateView(generics.ListCreateAPIView):
         amount = data.pop("amount")
         payment = FinanceService.record_payment(
             customer=customer, amount=amount, actor=request.user, request=request, **data
+        )
+        NotificationService.notify_roles(
+            title=f"Payment received: {payment.payment_number}",
+            message=f"Recorded payment of {payment.amount} from {payment.customer.name}.",
+            notification_type=NotificationTypeChoices.PAYMENT_RECEIVED,
+            related_entity_type="Payment",
+            related_entity_id=str(payment.id),
+            actor=request.user,
         )
         return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
 

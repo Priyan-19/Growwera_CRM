@@ -65,3 +65,31 @@ class TaxRate(ArchivableModel):
 
     def __str__(self) -> str:
         return f"{self.name} ({self.rate}%)"
+
+
+class AppPlatformChoices(models.TextChoices):
+    ANDROID = "android", "Android"
+    IOS = "ios", "iOS"
+
+
+class AppRelease(TimeStampedUUIDModel):
+    platform = models.CharField(
+        max_length=20,
+        choices=AppPlatformChoices.choices,
+        default=AppPlatformChoices.ANDROID,
+        unique=True,
+    )
+    latest_version = models.CharField(max_length=32, default="1.0.0")
+    latest_build = models.PositiveIntegerField(default=1)
+    min_supported_build = models.PositiveIntegerField(default=1)
+    force_update = models.BooleanField(default=False)
+    download_url = models.URLField(blank=True, default="")
+    release_notes = models.TextField(blank=True, default="")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "appreleases"
+        ordering = ["platform"]
+
+    def __str__(self) -> str:
+        return f"{self.platform} v{self.latest_version} ({self.latest_build})"

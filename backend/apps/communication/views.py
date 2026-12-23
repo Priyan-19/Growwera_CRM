@@ -1,5 +1,7 @@
 from rest_framework import generics
 
+from apps.notifications.models import NotificationTypeChoices
+from apps.notifications.services import NotificationService
 from common.permissions import HasModulePermission
 
 from .models import Activity, Note, Ticket, TicketMessage
@@ -53,7 +55,26 @@ class TicketListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         count = Ticket.objects.count() + 1
-        serializer.save(created_by=self.request.user, ticket_number=f"TKT-{count:05d}")
+        ticket = serializer.save(created_by=self.request.user, ticket_number=f"TKT-{count:05d}")
+        if ticket.assigned_to:
+            NotificationService.notify(
+                ticket.assigned_to,
+                title=f"Ticket assigned: {ticket.ticket_number}",
+                message=f"Ticket '{ticket.subject}' was assigned to you.",
+                notification_type=NotificationTypeChoices.TICKET_CREATED,
+                related_entity_type="Ticket",
+                related_entity_id=str(ticket.id),
+                actor=self.request.user,
+            )
+        else:
+            NotificationService.notify_roles(
+                title=f"New support ticket: {ticket.ticket_number}",
+                message=f"New ticket '{ticket.subject}' ({ticket.priority}).",
+                notification_type=NotificationTypeChoices.TICKET_CREATED,
+                related_entity_type="Ticket",
+                related_entity_id=str(ticket.id),
+                actor=self.request.user,
+            )
 
 
 class TicketDetailView(generics.RetrieveUpdateAPIView):
@@ -84,4 +105,13 @@ class TicketMessageListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         ticket = generics.get_object_or_404(Ticket, pk=self.kwargs["ticket_id"], is_archived=False)
-        serializer.save(ticket=ticket, sender=self.request.user)
+        msg = serializer.save(ticket=ticket, sender=self.request.user)
+        NotificationService.notify_many(
+            [ticket.assigned_to, ticket.created_by],
+            title=f"New reply on {ticket.ticket_number}",
+            message=msg.message[:180],
+            notification_type=NotificationTypeChoices.TICKET_REPLY,
+            related_entity_type="Ticket",
+            related_entity_id=str(ticket.id),
+            actor=self.request.user,
+        )

@@ -2,6 +2,8 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.notifications.models import NotificationTypeChoices
+from apps.notifications.services import NotificationService
 from common.permissions import HasModulePermission
 
 from .models import Project, ProjectDeliverable, ProjectMember, ProjectMilestone, ProjectTemplate
@@ -53,6 +55,19 @@ class ProjectListCreateView(generics.ListCreateAPIView):
         if self.request.method == "GET":
             return [HasModulePermission("projects.view")()]
         return [HasModulePermission("projects.manage")()]
+
+    def perform_create(self, serializer):
+        project = serializer.save()
+        if project.manager:
+            NotificationService.notify(
+                project.manager,
+                title=f"New project assigned: {project.name}",
+                message=f"You are assigned as manager for project '{project.name}'.",
+                notification_type=NotificationTypeChoices.PROJECT_ASSIGNED,
+                related_entity_type="Project",
+                related_entity_id=str(project.id),
+                actor=self.request.user,
+            )
 
 
 class ProjectDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -130,6 +145,15 @@ class ProjectMemberListCreateView(generics.ListCreateAPIView):
             project,
             user=serializer.validated_data["user"],
             role_in_project=serializer.validated_data.get("role_in_project", "Member"),
+        )
+        NotificationService.notify(
+            member.user,
+            title=f"Added to project: {project.name}",
+            message=f"You were added to project '{project.name}' as {member.role_in_project}.",
+            notification_type=NotificationTypeChoices.PROJECT_ASSIGNED,
+            related_entity_type="Project",
+            related_entity_id=str(project.id),
+            actor=request.user,
         )
         return Response(ProjectMemberSerializer(member).data, status=status.HTTP_201_CREATED)
 

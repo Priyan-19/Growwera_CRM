@@ -4,6 +4,7 @@ from django.http import JsonResponse
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.company.views import AppVersionView
 from graphql_api.schema import schema
 from graphql_api.views import JWTGraphQLView
 
@@ -32,6 +33,7 @@ urlpatterns = [
     path("api/v1/auth/", include("apps.accounts.urls")),
     path("api/v1/users/", include("apps.users.urls")),
     path("api/v1/company/", include("apps.company.urls")),
+    path("api/v1/app-version/", AppVersionView.as_view(), name="app-version"),
     path("api/v1/audit-logs/", include("apps.audit.urls")),
     path("api/v1/leads/", include("apps.leads.urls")),
     path("api/v1/customers/", include("apps.customers.urls")),

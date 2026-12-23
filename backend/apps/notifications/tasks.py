@@ -5,6 +5,7 @@ from django.utils import timezone
 from apps.finance.models import Invoice, InvoiceStatusChoices
 from apps.leads.models import Lead
 from apps.services.models import CustomerService, CustomerServiceStatusChoices
+from apps.tasks.models import Task, TaskStatusChoices
 from apps.users.models import User, UserRoleChoices
 
 from .models import Notification, NotificationTypeChoices
@@ -79,6 +80,33 @@ def generate_due_reminders(self):
             )
             if is_new:
                 created += 1
+
+        # 4. Tasks due today or overdue (with active assignees)
+        due_tasks = (
+            Task.objects.filter(
+                is_archived=False,
+                due_date__lte=today,
+            )
+            .exclude(status=TaskStatusChoices.DONE)
+            .prefetch_related("assignments__user")
+        )
+        for task in due_tasks:
+            assignees = [a.user for a in task.assignments.all() if a.user.is_active]
+            if not assignees and task.creator and task.creator.is_active:
+                assignees = [task.creator]
+            for user in assignees:
+                _, is_new = Notification.objects.get_or_create(
+                    recipient=user,
+                    notification_type=NotificationTypeChoices.TASK_ASSIGNED,
+                    related_entity_type="Task",
+                    related_entity_id=str(task.id),
+                    defaults={
+                        "title": f"Task due: {task.title}",
+                        "message": f"Task '{task.title}' is due on {task.due_date}.",
+                    },
+                )
+                if is_new:
+                    created += 1
 
         return {"created": created}
     except Exception as exc:

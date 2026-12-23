@@ -3,6 +3,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.company.models import TaxRate
+from apps.notifications.models import NotificationTypeChoices
+from apps.notifications.services import NotificationService
 from apps.services.models import Service
 from common.permissions import HasModulePermission
 
@@ -41,6 +43,19 @@ class DealListCreateView(generics.ListCreateAPIView):
             return [HasModulePermission("sales.view")()]
         return [HasModulePermission("sales.manage")()]
 
+    def perform_create(self, serializer):
+        deal = serializer.save()
+        if deal.assigned_to:
+            NotificationService.notify(
+                deal.assigned_to,
+                title=f"New deal assigned: {deal.title}",
+                message=f"Deal '{deal.title}' ({deal.stage}) has been assigned to you.",
+                notification_type=NotificationTypeChoices.DEAL_STAGE,
+                related_entity_type="Deal",
+                related_entity_id=str(deal.id),
+                actor=self.request.user,
+            )
+
 
 class DealDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Deal.objects.filter(is_archived=False).select_related("lead", "customer", "assigned_to")
@@ -54,6 +69,30 @@ class DealDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_destroy(self, instance):
         instance.archive()
+
+    def perform_update(self, serializer):
+        prev_stage = serializer.instance.stage
+        prev_assigned_id = serializer.instance.assigned_to_id
+        deal = serializer.save()
+        if deal.assigned_to and deal.assigned_to_id != prev_assigned_id:
+            NotificationService.notify(
+                deal.assigned_to,
+                title=f"Deal assigned: {deal.title}",
+                message=f"Deal '{deal.title}' has been assigned to you.",
+                notification_type=NotificationTypeChoices.DEAL_STAGE,
+                related_entity_type="Deal",
+                related_entity_id=str(deal.id),
+                actor=self.request.user,
+            )
+        if deal.stage != prev_stage:
+            NotificationService.notify_roles(
+                title=f"Deal {deal.stage.lower()}: {deal.title}",
+                message=f"Deal '{deal.title}' moved from {prev_stage} to {deal.stage}.",
+                notification_type=NotificationTypeChoices.DEAL_STAGE,
+                related_entity_type="Deal",
+                related_entity_id=str(deal.id),
+                actor=self.request.user,
+            )
 
 
 class QuotationListCreateView(generics.ListCreateAPIView):
@@ -146,6 +185,14 @@ class ProposalAcceptView(APIView):
             create_services=serializer.validated_data["create_services"],
             request=request,
         )
+        NotificationService.notify_roles(
+            title=f"Proposal accepted: {proposal.title}",
+            message=f"Proposal '{proposal.title}' was accepted by {proposal.accepted_by_name}.",
+            notification_type=NotificationTypeChoices.PROPOSAL_STATUS,
+            related_entity_type="Proposal",
+            related_entity_id=str(proposal.id),
+            actor=request.user,
+        )
         return Response(ProposalSerializer(proposal).data, status=status.HTTP_200_OK)
 
 
@@ -160,6 +207,14 @@ class ProposalRejectView(APIView):
             actor=request.user,
             reason=serializer.validated_data["reason"],
             request=request,
+        )
+        NotificationService.notify_roles(
+            title=f"Proposal rejected: {proposal.title}",
+            message=f"Proposal '{proposal.title}' was rejected.",
+            notification_type=NotificationTypeChoices.PROPOSAL_STATUS,
+            related_entity_type="Proposal",
+            related_entity_id=str(proposal.id),
+            actor=request.user,
         )
         return Response(ProposalSerializer(proposal).data, status=status.HTTP_200_OK)
 

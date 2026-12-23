@@ -12,7 +12,11 @@ class NotificationListView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return Notification.objects.filter(recipient=self.request.user)
+        qs = Notification.objects.filter(recipient=self.request.user)
+        unread = self.request.query_params.get("unread")
+        if unread and unread.lower() in ("true", "1", "yes"):
+            qs = qs.filter(is_read=False)
+        return qs
 
 
 class NotificationMarkReadView(APIView):
@@ -25,3 +29,14 @@ class NotificationMarkReadView(APIView):
             notif.read_at = timezone.now()
             notif.save(update_fields=["is_read", "read_at", "updated_at"])
         return Response(NotificationSerializer(notif).data, status=status.HTTP_200_OK)
+
+
+class NotificationMarkAllReadView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        updated = Notification.objects.filter(recipient=request.user, is_read=False).update(
+            is_read=True,
+            read_at=timezone.now(),
+        )
+        return Response({"marked_read": updated}, status=status.HTTP_200_OK)

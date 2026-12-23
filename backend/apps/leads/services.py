@@ -5,6 +5,8 @@ from django.db.models import Q
 from apps.audit.services import AuditService
 from apps.contacts.models import Contact
 from apps.customers.models import Customer
+from apps.notifications.models import NotificationTypeChoices
+from apps.notifications.services import NotificationService
 from apps.sales.models import Deal, Quotation
 
 from .models import Lead, LeadConversion, LeadService, LeadStatusChoices
@@ -41,11 +43,22 @@ class LeadManagementService:
             changes={"name": lead.name, "status": lead.status},
             request=request,
         )
+        if lead.assigned_to:
+            NotificationService.notify(
+                lead.assigned_to,
+                title=f"New lead assigned: {lead.name}",
+                message=f"You have been assigned lead {lead.name} ({lead.company_name or 'Individual'}).",
+                notification_type=NotificationTypeChoices.LEAD_ASSIGNED,
+                related_entity_type="Lead",
+                related_entity_id=str(lead.id),
+                actor=actor,
+            )
         return lead
 
     @staticmethod
     @transaction.atomic
     def update_lead(lead: Lead, *, interested_service_ids=None, actor=None, request=None, **data) -> Lead:
+        prev_assigned_id = lead.assigned_to_id
         for k, v in data.items():
             setattr(lead, k, v)
         lead.save()
@@ -62,6 +75,16 @@ class LeadManagementService:
             changes={"status": lead.status},
             request=request,
         )
+        if lead.assigned_to and lead.assigned_to_id != prev_assigned_id:
+            NotificationService.notify(
+                lead.assigned_to,
+                title=f"Lead assigned to you: {lead.name}",
+                message=f"Lead {lead.name} has been assigned to you.",
+                notification_type=NotificationTypeChoices.LEAD_ASSIGNED,
+                related_entity_type="Lead",
+                related_entity_id=str(lead.id),
+                actor=actor,
+            )
         return lead
 
     @staticmethod
@@ -134,4 +157,22 @@ class LeadManagementService:
             changes={"customer_id": str(customer.id), "conversion_id": str(conversion.id)},
             request=request,
         )
+        NotificationService.notify_roles(
+            title=f"Lead converted: {lead.name}",
+            message=f"Lead {lead.name} was converted to customer {customer.name}.",
+            notification_type=NotificationTypeChoices.LEAD_CONVERTED,
+            related_entity_type="Lead",
+            related_entity_id=str(lead.id),
+            actor=actor,
+        )
+        if lead.assigned_to:
+            NotificationService.notify(
+                lead.assigned_to,
+                title=f"Lead converted: {lead.name}",
+                message=f"Your lead {lead.name} has been converted to customer {customer.name}.",
+                notification_type=NotificationTypeChoices.LEAD_CONVERTED,
+                related_entity_type="Lead",
+                related_entity_id=str(lead.id),
+                actor=actor,
+            )
         return conversion

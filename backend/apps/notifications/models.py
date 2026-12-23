@@ -6,9 +6,23 @@ from common.models import TimeStampedUUIDModel
 
 class NotificationTypeChoices(models.TextChoices):
     FOLLOW_UP = "FOLLOW_UP", "Follow-up"
-    INVOICE_DUE = "INVOICE_DUE", "Invoice Due"
-    RENEWAL = "RENEWAL", "Renewal"
+    LEAD_ASSIGNED = "LEAD_ASSIGNED", "Lead Assigned"
+    LEAD_CONVERTED = "LEAD_CONVERTED", "Lead Converted"
+    DEAL_STAGE = "DEAL_STAGE", "Deal Stage Changed"
+    PROPOSAL_STATUS = "PROPOSAL_STATUS", "Proposal Status"
+    PROJECT_ASSIGNED = "PROJECT_ASSIGNED", "Project Assigned"
+    PROJECT_MILESTONE = "PROJECT_MILESTONE", "Project Milestone"
     TASK_ASSIGNED = "TASK_ASSIGNED", "Task Assigned"
+    TASK_STATUS = "TASK_STATUS", "Task Status"
+    TASK_COMMENT = "TASK_COMMENT", "Task Comment"
+    INVOICE_DUE = "INVOICE_DUE", "Invoice Due"
+    INVOICE_ISSUED = "INVOICE_ISSUED", "Invoice Issued"
+    PAYMENT_RECEIVED = "PAYMENT_RECEIVED", "Payment Received"
+    RENEWAL = "RENEWAL", "Renewal"
+    TICKET_CREATED = "TICKET_CREATED", "Ticket Created"
+    TICKET_REPLY = "TICKET_REPLY", "Ticket Reply"
+    LEAVE_REQUEST = "LEAVE_REQUEST", "Leave Request"
+    LEAVE_STATUS = "LEAVE_STATUS", "Leave Status"
     SYSTEM = "SYSTEM", "System"
 
 

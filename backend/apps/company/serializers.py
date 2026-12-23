@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import CompanySettings, TaxRate
+from .models import AppRelease, CompanySettings, TaxRate
 
 
 class CompanySettingsSerializer(serializers.ModelSerializer):
@@ -52,3 +52,20 @@ class TaxRateSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = ("id", "is_archived", "created_at", "updated_at")
+
+
+class AppReleaseSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AppRelease
+        fields = (
+            "platform",
+            "latest_version",
+            "latest_build",
+            "min_supported_build",
+            "force_update",
+            "download_url",
+            "release_notes",
+            "is_active",
+            "updated_at",
+        )
+        read_only_fields = ("updated_at",)

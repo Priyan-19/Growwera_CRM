@@ -3,6 +3,8 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 
 from common.permissions import HasModulePermission
+from apps.notifications.models import NotificationTypeChoices
+from apps.notifications.services import NotificationService
 
 from .models import Task, TaskComment, TimeEntry
 from .serializers import TaskCommentSerializer, TaskSerializer, TimeEntrySerializer
@@ -62,7 +64,7 @@ class TaskDetailView(generics.RetrieveUpdateDestroyAPIView):
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
         assignee_ids = data.pop("assignee_ids", None)
-        task = TaskService.update_task(instance, assignee_ids=assignee_ids, **data)
+        task = TaskService.update_task(instance, assignee_ids=assignee_ids, actor=request.user, **data)
         return Response(TaskSerializer(task).data, status=status.HTTP_200_OK)
 
     def perform_destroy(self, instance):
@@ -83,7 +85,17 @@ class TaskCommentListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         task = generics.get_object_or_404(Task, pk=self.kwargs["task_id"], is_archived=False)
-        serializer.save(task=task, author=self.request.user)
+        comment = serializer.save(task=task, author=self.request.user)
+        assignees = [a.user for a in task.assignments.select_related("user").all()]
+        NotificationService.notify_many(
+            [*assignees, task.creator],
+            title=f"New comment on task: {task.title}",
+            message=comment.body[:180],
+            notification_type=NotificationTypeChoices.TASK_COMMENT,
+            related_entity_type="Task",
+            related_entity_id=str(task.id),
+            actor=self.request.user,
+        )
 
 
 class TimeEntryListCreateView(generics.ListCreateAPIView):

@@ -3,6 +3,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit.services import AuditService
+from apps.notifications.models import NotificationTypeChoices
+from apps.notifications.services import NotificationService
 from common.permissions import HasModulePermission, IsOwner
 
 from .models import Attendance, Department, Employee, EmployeeSalary, LeaveRequest, LeaveStatusChoices
@@ -84,6 +86,17 @@ class LeaveRequestListCreateView(generics.ListCreateAPIView):
             return [HasModulePermission("employees.view")()]
         return [HasModulePermission("employees.manage")()]
 
+    def perform_create(self, serializer):
+        leave = serializer.save()
+        NotificationService.notify_roles(
+            title=f"Leave request: {leave.employee.first_name} {leave.employee.last_name}",
+            message=f"{leave.leave_type} leave requested from {leave.start_date} to {leave.end_date}.",
+            notification_type=NotificationTypeChoices.LEAVE_REQUEST,
+            related_entity_type="LeaveRequest",
+            related_entity_id=str(leave.id),
+            actor=self.request.user,
+        )
+
 
 class LeaveReviewView(APIView):
     permission_classes = [HasModulePermission("employees.manage")]
@@ -96,6 +109,16 @@ class LeaveReviewView(APIView):
         leave.status = new_status
         leave.reviewed_by = request.user
         leave.save(update_fields=["status", "reviewed_by", "updated_at"])
+        if leave.employee and leave.employee.user:
+            NotificationService.notify(
+                leave.employee.user,
+                title=f"Leave request {new_status.lower()}",
+                message=f"Your {leave.leave_type} leave ({leave.start_date} to {leave.end_date}) was {new_status.lower()}.",
+                notification_type=NotificationTypeChoices.LEAVE_STATUS,
+                related_entity_type="LeaveRequest",
+                related_entity_id=str(leave.id),
+                actor=request.user,
+            )
         return Response(LeaveRequestSerializer(leave).data, status=status.HTTP_200_OK)
 
 
