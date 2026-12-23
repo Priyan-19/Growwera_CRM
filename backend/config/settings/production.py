@@ -1,5 +1,5 @@
 import os
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote
 
 from .base import *  # noqa: F401, F403
 
@@ -40,14 +40,19 @@ STORAGES = {
 # Supabase / Render PostgreSQL (supports DATABASE_URL or POSTGRES_* env vars with SSL)
 _db_url = os.environ.get("DATABASE_URL", "").strip()
 if _db_url:
-    _parsed = urlparse(_db_url)
+    _scheme_rest = _db_url.split("://", 1)[-1]
+    _userinfo, _hostinfo = _scheme_rest.rsplit("@", 1)
+    _user, _password = (_userinfo.split(":", 1) + [""])[:2]
+    _hostport, _dbname = (_hostinfo.split("/", 1) + ["postgres"])[:2]
+    _dbname = _dbname.split("?", 1)[0] or "postgres"
+    _host, _port = (_hostport.rsplit(":", 1) + ["5432"])[:2]
     DATABASES["default"] = {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": _parsed.path.lstrip("/") or "postgres",
-        "USER": unquote(_parsed.username or "postgres"),
-        "PASSWORD": unquote(_parsed.password or ""),
-        "HOST": _parsed.hostname or "localhost",
-        "PORT": str(_parsed.port or 5432),
+        "NAME": unquote(_dbname),
+        "USER": unquote(_user),
+        "PASSWORD": unquote(_password),
+        "HOST": _host,
+        "PORT": _port or "5432",
         "CONN_MAX_AGE": 60,
         "OPTIONS": {
             "sslmode": os.environ.get("POSTGRES_SSLMODE", "require"),
